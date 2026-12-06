@@ -1,0 +1,30 @@
+name: build
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          ZIP=$(ls *.zip | head -n1)
+          mkdir src && unzip -q "$ZIP" -d src
+          S=$(find src -maxdepth 3 -name settings.gradle.kts | head -n1)
+          echo "PROJ=$(cd "$(dirname "$S")" && pwd)" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build APK
+        run: cd "$PROJ" && gradle assembleDebug --no-daemon
+      - name: Collect APK
+        run: cp "$PROJ/app/build/outputs/apk/debug/app-debug.apk" RankLens.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          files: RankLens.apk
